@@ -102,7 +102,7 @@
         status('Loading selected icon…');
         try {
             await ensure(id);
-            if (selected() === id) window.updateQR?.();
+            if (selected() === id) { status(''); window.updateQR?.(); }
         } catch (error) { if (selected() === id) { failed.add(id); status(error.message); } }
     }
     window.pixelPingIconLibrary = {
