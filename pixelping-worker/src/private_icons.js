@@ -4,7 +4,7 @@ import { ICON_HASHES } from './icon_manifest.js';
 // Catalog IDs are public metadata; vector artwork is served one selection at a time.
 export async function servePrivateIcon(request, env, authorize, evolutionAccess) {
     const origin = request.headers.get('Origin');
-    const appOrigin = 'https://pixelping.app';
+    const appOrigin = 'https://independenceqr.app';
     const headers = {
         'Access-Control-Allow-Origin': appOrigin,
         'Access-Control-Expose-Headers': 'Retry-After',
