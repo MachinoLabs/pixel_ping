@@ -700,7 +700,7 @@
                         </section>
                         <div id="form-url" class="payload-form active space-y-2">
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Website Address</label>
-                            <input type="url" id="pl-url" placeholder="https://independenceqr.app/" class="pl-input w-full bg-white dark:bg-slate-800/50 text-slate-900 dark:text-white px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none placeholder-slate-400 dark:placeholder-slate-500 shadow-sm transition-all text-sm">
+                            <input type="url" id="pl-url" placeholder="https://independenceqr.com/" class="pl-input w-full bg-white dark:bg-slate-800/50 text-slate-900 dark:text-white px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none placeholder-slate-400 dark:placeholder-slate-500 shadow-sm transition-all text-sm">
                         </div>
                         <div id="form-tel" class="payload-form space-y-2">
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
@@ -891,7 +891,7 @@
                     </div>
                     
                     <div id="pixelping-watermark" class="text-[12px] font-bold text-[#333] flex items-center justify-center gap-[5px] font-mono mt-3">
-                        <img src="assets/independenceqr-icon.svg" class="w-3.5 h-3.5 rounded-[3px]" alt=""> Powered by IndependenceQR.app
+                        <img src="assets/independenceqr-icon.svg" class="w-3.5 h-3.5 rounded-[3px]" alt=""> Powered by IndependenceQR.com
                     </div>
 
                     <p id="canvas-qr-name" class="text-xs text-slate-600 mt-2 w-full text-right break-words" aria-live="polite">Unnamed QR</p>
@@ -2566,7 +2566,7 @@ window.pixelPingRetryPurchaseReceipt = () => {
                     payload = document.getElementById('pl-biz-coupon').value;
                 }
                 
-                return payload.trim() !== "" ? payload : "https://independenceqr.app/";
+                return payload.trim() !== "" ? payload : "https://independenceqr.com/";
             }
 
             const svgIcons = {
@@ -2582,7 +2582,7 @@ window.pixelPingRetryPurchaseReceipt = () => {
 
             const qrCode = new QRCodeStyling({
                 width: 320, height: 320, type: "svg", margin: 5,
-                data: "https://independenceqr.app/",
+                data: "https://independenceqr.com/",
                 qrOptions: { errorCorrectionLevel: 'H' },
                 imageOptions: { crossOrigin: "anonymous", margin: 8, imageSize: 0.35, hideBackgroundDots: true }
             });
@@ -3249,7 +3249,7 @@ window.pixelPingRetryPurchaseReceipt = () => {
                         const destinationValue = generatePayloadString();
                         const payload = {
                             expectedRevision: window.pixelPingDynamicSavedRevision,
-                            slug: newSlug, destination: destinationValue || 'https://independenceqr.app/',
+                            slug: newSlug, destination: destinationValue || 'https://independenceqr.com/',
                             userId: owner, createdAt: new Date().toISOString()
                         };
                         if (updating && !Number.isSafeInteger(window.pixelPingDynamicSavedRevision)) {
