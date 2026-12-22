@@ -26,6 +26,8 @@
         let url;
         try { url = new URL(href, location.href); } catch { return false; }
         if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+        // Dynamic Command Center links use this marker to return to an unfinished draft.
+        if (url.searchParams.has('ppDraftReturn')) return false;
 
         if (url.origin === location.origin) {
             const destination = pageName(url.pathname);
