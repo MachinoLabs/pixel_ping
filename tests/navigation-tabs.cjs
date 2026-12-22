@@ -62,6 +62,14 @@ const fromHelp = load('help.html',
 expectLink(fromHelp.document, 'privacy', '_blank');
 expectLink(fromHelp.document, 'section', null);
 
+// Draft-return links generated after initial load must also remain in the current tab.
+const dynamicDraft = document.createElement('a');
+dynamicDraft.id = 'dynamic-draft';
+dynamicDraft.href = 'index.html?ppDraftReturn=1';
+document.body.appendChild(dynamicDraft);
+dynamicDraft.dispatchEvent(new window.Event('click', { bubbles: true }));
+expectLink(document, 'dynamic-draft', null);
+
 // Delegated capture prepares links that the application adds later.
 const late = document.createElement('a');
 late.id = 'late-help';
