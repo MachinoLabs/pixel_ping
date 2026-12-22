@@ -1,0 +1,38 @@
+name: Independence QR regression checks (draft PR)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'admin.html'
+      - 'index.html'
+      - 'pixelping-worker/**'
+      - 'webhook-worker/**'
+      - 'tests/**'
+      - '.github/workflows/independenceqr-regression.yml'
+permissions:
+  contents: read
+jobs:
+  command-center:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Command Center test dependencies
+        run: npm ci --prefix tests
+      - name: Run existing QR/Command Center tests and new email opt-in tests
+        run: npm test --prefix tests
+  webhook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install webhook Worker test dependencies
+        run: npm ci --prefix webhook-worker
+      - name: Run webhook/Stripe unit tests
+        run: npm test --prefix webhook-worker -- --run
