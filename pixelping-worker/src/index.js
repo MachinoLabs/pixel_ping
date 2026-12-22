@@ -664,12 +664,29 @@ export default {
             if (pathname.startsWith("/api/")) {
                 // Subscription and recovery information remains available AFTER
                 // Evolution access ends, unlike paid route editing/telemetry.
-                if (pathname === "/api/account-center" || pathname === "/api/account-center/read") {
+                if (pathname === "/api/account-center" || pathname === "/api/account-center/read" || pathname === "/api/account-center/email-preference") {
                     const auth = await authorizeAccount(request, env, corsHeaders);
                     if (auth.response) return auth.response;
                     const respond = (body, status = 200) => new Response(JSON.stringify(body), {
                         status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
                     });
+                    // Customer-level optional email preference: private, persistent and OFF until opted in.
+                    // It only governs application notice emails; receipts/security messages from providers
+                    // have separate delivery rules and are not controlled by this setting.
+                    const emailPreferenceKey = `account-email-opt-in:${auth.userId}`;
+                    if (pathname === "/api/account-center/email-preference" && method === "POST") {
+                        let body;
+                        try {
+                            const raw = await request.text();
+                            if (raw.length > 256) return respond({ error: 'Request too large.' }, 413);
+                            body = JSON.parse(raw);
+                        } catch { return respond({ error: 'Invalid request.' }, 400); }
+                        if (!body || typeof body !== 'object' || Array.isArray(body) ||
+                            Object.keys(body).length !== 1 || typeof body.enabled !== 'boolean')
+                            return respond({ error: 'Choose On or Off.' }, 400);
+                        await env.PIXELPING_KV.put(emailPreferenceKey, body.enabled ? 'true' : 'false');
+                        return respond({ success: true, emailNotificationsEnabled: body.enabled });
+                    }
                     if (pathname === "/api/account-center/read" && method === "POST") {
                         const readAt = new Date().toISOString();
                         await env.PIXELPING_KV.put(`account-event-read:${auth.userId}`, readAt);
@@ -693,10 +710,11 @@ export default {
                         const phase = !billingUnavailable && !access && !m.evolutionSubscriptionId ? 'none' : recovery.recoveryPhase;
                         const effectiveTier = phase === 'active' ? 'evolution' :
                             m.masterKeyOwned === true ? 'master-key' : 'free';
-                        const [events, readAt, codes] = await Promise.all([
+                        const [events, readAt, codes, emailPreference] = await Promise.all([
                             accountEvents(env.PIXELPING_KV, auth.userId),
                             env.PIXELPING_KV.get(`account-event-read:${auth.userId}`),
-                            getOwnedLiveLinks(env, auth.userId)
+                            getOwnedLiveLinks(env, auth.userId),
+                            env.PIXELPING_KV.get(emailPreferenceKey)
                         ]);
                         const notice = recoveryNotice(recovery, access, auth.userId);
                         if (notice) {
@@ -724,7 +742,8 @@ export default {
                                 .slice(0, 20).map(code => ({ slug: code.slug, title: code.title || code.slug })) },
                             // A deliberate activation flag prevents falsely claiming that
                             // provider emails are live before they have been configured/tested.
-                            emailDeliveryConnected: env.EMAIL_NOTIFICATIONS_ENABLED === 'true' 
+                            emailDeliveryConnected: env.EMAIL_NOTIFICATIONS_ENABLED === 'true',
+                            emailNotificationsEnabled: emailPreference === 'true' 
                         });
                     }
                     return respond({ error: "Method not allowed." }, 405);
