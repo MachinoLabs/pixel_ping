@@ -60,7 +60,7 @@ function harness() {
  console.log('PASS filters, type selection, search, empty view, no writes while browsing');
  for(const kind of ['phone','sms','email','coupon']) {
   h=harness();h.run(`openActionEditor('card-${kind}')`);assert.equal(h.$('action-kind').value,kind);assert.equal(h.$('actionModal').hidden,false);
-  assert.equal(h.$('action-view-saved').getAttribute('href'),'https://qr.pixelping.app/card-'+kind);
+  assert.equal(h.$('action-view-saved').getAttribute('href'),'https://qr.independenceqr.app/card-'+kind);
   assert.equal(h.$('action-phone-fields').hidden,!['phone','sms'].includes(kind));
   for(const group of ['sms','email','coupon'])assert.equal(h.$('action-'+group+'-fields').hidden,group!==kind);
   h.$('action-business-name').value='Updated MachinoLabs';h.submit();await tick();await tick();
@@ -96,7 +96,7 @@ function harness() {
  const mockQR = h => {const seen=[];h.window.QRCodeStyling=class{constructor(options){seen.push(options)}append(holder){holder.append(h.document.createElement('svg'))}async getRawData(){return {}}};return seen};
  for(const kind of ['phone','sms','email','coupon']) {
   h=harness();const seen=mockQR(h);const trigger=h.document.querySelector(`[data-action-slug="card-${kind}"] [data-action-qr]`);
-  h.click(trigger);await tick();assert.equal(h.$('smart-card-qr').open,true);assert.equal(seen.length,1);assert.equal(seen[0].data,'https://qr.pixelping.app/card-'+kind);assert.equal(seen[0].margin,32);assert.equal(seen[0].backgroundOptions.color,'#ffffff');assert.equal(h.requests.length,0);assert.equal(h.$('smart-card-qr-image').querySelectorAll('svg').length,1);
+  h.click(trigger);await tick();assert.equal(h.$('smart-card-qr').open,true);assert.equal(seen.length,1);assert.equal(seen[0].data,'https://qr.independenceqr.app/card-'+kind);assert.equal(seen[0].margin,32);assert.equal(seen[0].backgroundOptions.color,'#ffffff');assert.equal(h.requests.length,0);assert.equal(h.$('smart-card-qr-image').querySelectorAll('svg').length,1);
   h.click(h.$('smart-card-qr-close'));assert.equal(h.$('smart-card-qr').open,false);assert.equal(h.$('smart-card-qr-image').children.length,0);assert.equal(h.$('smart-card-qr-url').textContent,'');assert.equal(h.document.activeElement,trigger);
  }
  h=harness();let seen=mockQR(h);h.run("userBaseDomain='qr.customer.example';openSmartCardQr('card-email')");await tick();assert.equal(seen[0].data,'https://qr.customer.example/card-email');

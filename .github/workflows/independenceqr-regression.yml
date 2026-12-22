@@ -1,0 +1,74 @@
+name: Independence QR regression checks (draft PR)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'admin.html'
+      - 'index.html'
+      - 'pixelping-worker/**'
+      - 'webhook-worker/**'
+      - 'tests/**'
+      - '.github/workflows/independenceqr-regression.yml'
+permissions:
+  contents: read
+jobs:
+  command-center:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Command Center test dependencies
+        run: npm ci --prefix tests
+      - name: Run existing QR/Command Center tests and new email opt-in tests
+        run: npm test --prefix tests
+  webhook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install webhook Worker test dependencies
+        run: npm ci --prefix webhook-worker
+      - name: Run webhook/Stripe unit tests
+        run: npm test --prefix webhook-worker -- --run
+
+  dependency-audit:
+    name: Read-only npm advisory audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve advisories for complete and production-only dependency trees
+        run: |
+          npm audit --prefix tests --json > "$RUNNER_TEMP/tests-all.json" || true
+          npm audit --prefix tests --omit=dev --json > "$RUNNER_TEMP/tests-production.json" || true
+          npm audit --prefix webhook-worker --json > "$RUNNER_TEMP/webhook-all.json" || true
+          npm audit --prefix webhook-worker --omit=dev --json > "$RUNNER_TEMP/webhook-production.json" || true
+      - name: Summarize packages, advisories and runtime relevance (no changes)
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          for group in ('tests','webhook'):
+              for scope in ('all','production'):
+                  name=f'{group}-{scope}'
+                  data=json.loads((root/f'{name}.json').read_text())
+                  print('=== AUDIT',name,'===')
+                  if 'error' in data: print('AUDIT_ERROR:',json.dumps(data['error'])); continue
+                  print('COUNTS',json.dumps(data.get('metadata',{}).get('vulnerabilities',{})))
+                  for pkg,info in sorted(data.get('vulnerabilities',{}).items()):
+                      via=[x for x in info.get('via',[]) if isinstance(x,dict)]
+                      print('FINDING',json.dumps(dict(package=pkg,severity=info.get('severity'),
+                          isDirect=info.get('isDirect'),range=info.get('range'),fixAvailable=info.get('fixAvailable'),
+                          viaNames=[x for x in info.get('via',[]) if isinstance(x,str)],
+                          advisories=[dict(title=x.get('title'),url=x.get('url'),severity=x.get('severity'),range=x.get('range'))
+                          for x in via])))
+          PY

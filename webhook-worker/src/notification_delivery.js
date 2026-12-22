@@ -88,6 +88,15 @@ export async function deliverNotices(env, now = Math.floor(Date.now() / 1000)) {
         }
         if (!event.notify) { item.status = 'skipped'; await kv.put(key, JSON.stringify(item)); continue; }
         try {
+            // Fail closed: missing consent means OFF; a KV outage is retried, never treated as consent.
+            // Only customers who explicitly opted in receive application-generated emails.
+            const optedIn = await kv.get(`account-email-opt-in:${item.userId}`) === 'true';
+            if (!optedIn) {
+                item.status = 'skipped'; item.lastError = 'Optional account email disabled';
+                item.updatedAt = new Date(now * 1000).toISOString();
+                await kv.put(key, JSON.stringify(item));
+                continue;
+            }
             const userResponse = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(item.userId)}`, {
                 headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }
             });
