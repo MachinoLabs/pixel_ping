@@ -591,6 +591,7 @@
     </style>
 
     <script defer src="navigation-tabs.js"></script>
+    <script defer src="qr-signature.js"></script>
 </head>
 <body class="text-slate-900 dark:text-ppLight min-h-screen font-sans antialiased flex flex-col items-center p-4 transition-colors duration-300 relative z-0">
     <p id="pp-draft-return-status" role="status" aria-live="polite">Restoring your QR…</p>
@@ -2046,12 +2047,7 @@ window.pixelPingRetryPurchaseReceipt = () => {
             const isProUser = window.pixelPingHasMasterKey();
             const activeSettings = (isProUser && savedBrandKit) ? savedBrandKit : defaults;
 
-            // ⚡ Watermark Gatekeeper
-            const watermark = document.getElementById('pixelping-watermark');
-            if (isProUser && watermark) {
-                watermark.style.display = 'none';
-            }
-
+            // Attribution remains visible for all tiers, including paid accounts.
             // --- Smart URL Prefixing, Auto-Cleanup & Density Meter ---
             const smartUrlBox = document.getElementById('pl-url'); 
             const densityText = document.getElementById('density-warning');
@@ -2777,7 +2773,7 @@ window.pixelPingRetryPurchaseReceipt = () => {
                 if (topNavBtn) topNavBtn.style.display = isUnlocked ? 'none' : '';
 
                 const watermark = document.getElementById('pixelping-watermark');
-                if (watermark) watermark.style.display = isUnlocked ? 'none' : '';  
+                if (watermark) watermark.style.display = '';
                 
                 const mainTitle = document.getElementById('main-title');
                 const subTitle = document.getElementById('sub-title');
@@ -3426,10 +3422,10 @@ window.pixelPingRetryPurchaseReceipt = () => {
                     top + (text.headingLines.length + i) * text.lineHeight));
             }
 
-            function posterTextLayout(ctx, text) {
+            function posterTextLayout(ctx, text, availableHeight = 608) {
                 for (let fontSize = 24; fontSize >= 16; fontSize--) {
                     const result = printMessageLayout(ctx, text, 720, fontSize, Math.ceil(fontSize * 1.4));
-                    if (result.height <= 608) return result;
+                    if (result.height <= availableHeight) return result;
                 }
                 throw new Error('This message needs more than one poster page. Remove some text or extra blank lines and preview again.');
             }
@@ -3438,8 +3434,9 @@ window.pixelPingRetryPurchaseReceipt = () => {
                 const smartText = getSmartPrintText();
                 const state=captureHistoryState();
                 const qrName=state.print.includeName?(window.pixelPingQrNames?.forState(state,state.friendlyName)||state.friendlyName||'Unnamed QR'):'';
+                const signature = window.independenceQrSignature;
+                if (!signature) throw new Error('QR signature unavailable. Refresh before exporting.');
                 const blob = await qrCode.getRawData('png');
-                if (smartText.trim() === '' && !qrName && layout === 'label') return URL.createObjectURL(blob);
                 const sourceUrl = URL.createObjectURL(blob);
                 try {
                     const img = new Image();
@@ -3450,6 +3447,14 @@ window.pixelPingRetryPurchaseReceipt = () => {
                     });
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
+                    const footerHeight = signature.geometry(layout === 'poster' ? 320 : img.width).height;
+                    if (smartText.trim() === '' && !qrName && layout === 'label') {
+                        canvas.width = img.width; canvas.height = img.height + footerHeight;
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0);
+                        signature.drawCanvas(ctx, 0, img.height, img.width);
+                        return canvas.toDataURL('image/png');
+                    }
                     ctx.font='16px system-ui, -apple-system, sans-serif';
                     const nameLines=qrName?wrapPrintText(ctx,qrName,layout==='poster'?320:img.width-40):[];
                     const nameHeight=nameLines.length?nameLines.length*22+12:0;
@@ -3459,14 +3464,15 @@ window.pixelPingRetryPurchaseReceipt = () => {
                         nameLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+i*22));
                     };
                     if (layout === 'poster') {
-                        const text = posterTextLayout(ctx, smartText);
+                        const text = posterTextLayout(ctx, smartText, 608 - nameHeight - footerHeight);
                         canvas.width = 816; canvas.height = 1056;
                         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 816, 1056);
                         ctx.drawImage(img, 248, 48, 320, 320);
+                        signature.drawCanvas(ctx, 248, 368, 320);
                         ctx.fillStyle = '#17324d';
-                        if(text.height+nameHeight>608)throw Error('This poster needs more space. Shorten the message or QR name and preview again.');
-                        drawName(380);
-                        drawPrintMessage(ctx, text, canvas.width / 2, 400+nameHeight);
+                        if(text.height+nameHeight+footerHeight>608)throw Error('This poster needs more space. Shorten the message or QR name and preview again.');
+                        drawName(380 + footerHeight);
+                        drawPrintMessage(ctx, text, canvas.width / 2, 400+nameHeight+footerHeight);
                     } else {
                         const text = printMessageLayout(ctx, smartText, img.width - 60, 24, 32);
                         // Preserve the original short-label orphan handling within a paragraph.
@@ -3478,18 +3484,19 @@ window.pixelPingRetryPurchaseReceipt = () => {
                                 lines[last - 1] = previous.join(' ');
                             }
                         }
-                        const totalHeight = img.height + nameHeight + text.height + 80;
+                        const totalHeight = img.height + footerHeight + nameHeight + text.height + 80;
                         if (totalHeight > 16000) throw new Error('This label is too tall. Remove extra blank lines or use Poster mode.');
                         canvas.width = img.width; canvas.height = totalHeight;
                         ctx.fillStyle = styleInputs.colorBg.value || '#ffffff';
                         ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(img, 0, 0);
+                        signature.drawCanvas(ctx, 0, img.height, img.width);
                         ctx.fillStyle = '#0f172a';
-                        drawName(img.height+10);
+                        drawName(img.height+footerHeight+10);
                         ctx.fillStyle='#0f172a';
-                        drawPrintMessage(ctx, text, canvas.width / 2, img.height + nameHeight + 10);
+                        drawPrintMessage(ctx, text, canvas.width / 2, img.height + footerHeight + nameHeight + 10);
                         const actionText = typeSelector.options[typeSelector.selectedIndex].text.replace(' [MASTER KEY]', '');
                         ctx.fillStyle = '#64748b'; ctx.font = '600 16px system-ui, -apple-system, sans-serif';
-                        ctx.fillText(`Scan to ${actionText}`, canvas.width / 2, img.height + nameHeight + 18 + text.height);
+                        ctx.fillText(`Scan to ${actionText}`, canvas.width / 2, img.height + footerHeight + nameHeight + 18 + text.height);
                     }
                     return canvas.toDataURL('image/png');
                 } finally { URL.revokeObjectURL(sourceUrl); }
@@ -3583,7 +3590,19 @@ window.pixelPingRetryPurchaseReceipt = () => {
                     }
                     saveToHistory();
                     if (type === 'download' && format === 'svg') {
-                        await qrCode.download({name:fileName, extension:'svg'});
+                        const signature = window.independenceQrSignature;
+                        if (!signature) throw new Error('QR signature unavailable. Refresh before exporting.');
+                        const rawSvg = await qrCode.getRawData('svg');
+                        assertCurrent();
+                        const signedSvg = signature.appendToSVG(await rawSvg.text());
+                        assertCurrent();
+                        const exportUrl = URL.createObjectURL(new Blob([signedSvg], {type:'image/svg+xml;charset=utf-8'}));
+                        assertCurrent(exportUrl);
+                        const link = document.createElement('a');
+                        link.download = `${fileName}.svg`; link.href = exportUrl;
+                        link.hidden = true; document.body.appendChild(link);
+                        try { link.click(); }
+                        finally { link.remove(); setTimeout(() => URL.revokeObjectURL(exportUrl), 1000); }
                         return 'download';
                     } else if (type === 'download') {
                         const dataUrl = await getFinalGraphicDataUrl();
